@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Monitoring Supervisor</title>
+<meta name="description" content="Monitoring penjualan, stok, dan barang datang outlet Umayumcha">
+<meta name="application-name" content="Monitoring SPV">
+<meta name="apple-mobile-web-app-title" content="Monitoring">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="https://hr.umayumcha.mygudang.com/aset/ikon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="https://hr.umayumcha.mygudang.com/aset/ikon-180.png">
+<link rel="preconnect" href="https://script.google.com">
+<style>
+  /* Cangkang aplikasi: satu iframe selebar layar. Halaman ini sendiri tidak pernah bisa digeser. */
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #f2f2f5; }
+  @media (prefers-color-scheme: dark) { html, body { background: #0b0b0d; } }
+  #bingkai {
+    position: fixed;
+    top: env(safe-area-inset-top, 0px); right: env(safe-area-inset-right, 0px);
+    bottom: env(safe-area-inset-bottom, 0px); left: env(safe-area-inset-left, 0px);
+    overflow: hidden;
+  }
+  #app { display: block; width: 100%; height: 100%; border: 0; }
+  #muat {
+    position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: inherit; font: 600 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1d1d1f;
+    transition: opacity .35s ease;
+  }
+  @media (prefers-color-scheme: dark) { #muat { background: #0b0b0d; color: #f5f5f7; } }
+  #muat img { width: 96px; height: 96px; border-radius: 22px; background: #fff; box-shadow: 0 10px 30px -12px rgba(0,0,0,.35); }
+  #muat small { font-weight: 500; font-size: 13px; opacity: .65; }
+  #muat .titik { width: 26px; height: 26px; border: 3px solid rgba(127,127,127,.25); border-top-color: #e8559a; border-radius: 50%; animation: putar .8s linear infinite; }
+  #muat.hilang { opacity: 0; pointer-events: none; }
+  #offline { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 3; display: none;
+    padding: 12px 14px; border-radius: 14px; background: #1d1d1f; color: #fff; font: 600 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  #offline.tampil { display: flex; align-items: center; gap: 10px; }
+  #offline span { flex: 1; min-width: 0; }
+  #offline button { border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; background: #e8559a; color: #fff; }
+  @keyframes putar { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #muat .titik { animation: none; } #muat { transition: none; } }
+</style>
+</head>
+<body>
+<div id="bingkai">
+  <!-- Ganti URL di bawah jika link aplikasi (deployment /exec) berubah -->
+  <iframe id="app" title="Monitoring Supervisor"
+    src="https://script.google.com/macros/s/AKfycbzA_vR2kItSxuDEGAOgTDYvwpA98DRQhPACBwtefdjILLgb73AEkaW0uWp3bXf8Gpwf/exec"
+    allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+<div id="muat" role="status" aria-live="polite">
+  <img src="https://hr.umayumcha.mygudang.com/aset/ikon-192.png" alt="" width="96" height="96">
+  <div>Monitoring Supervisor</div>
+  <small>Memuat data outlet…</small>
+  <div class="titik" aria-hidden="true"></div>
+</div>
+<div id="offline" role="alert"><span>Tidak ada koneksi internet. Data belum bisa dimuat.</span><button type="button" id="ulang">Coba lagi</button></div>
+<script>
+(function () {
+  var app = document.getElementById('app'), muat = document.getElementById('muat'), off = document.getElementById('offline');
+  var tutup = function () { muat.classList.add('hilang'); };
+  /* iframe "load" = halaman Google selesai; beri jeda singkat agar tampilan aplikasi di dalamnya sempat tergambar */
+  app.addEventListener('load', function () { setTimeout(tutup, 900); });
+  setTimeout(tutup, 20000);
+  var cekKoneksi = function () { off.classList.toggle('tampil', !navigator.onLine); };
+  window.addEventListener('online', function () { cekKoneksi(); });
+  window.addEventListener('offline', cekKoneksi);
+  document.getElementById('ulang').addEventListener('click', function () { if (navigator.onLine) location.reload(); else cekKoneksi(); });
+  cekKoneksi();
+  if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+})();
+</script>
+</body>
+</html>
