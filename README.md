@@ -8,4 +8,4 @@ tanpa banner Google). Data tetap diproses Google Apps Script; repo ini tidak men
 - `manifest.webmanifest` — nama, ikon, warna, mode standalone
 - `sw.js` — service worker: menyimpan file bingkai agar cepat dibuka
 
-Jika link aplikasi Apps Script (`/exec`) berubah, ganti atribut `src` iframe di `index.html`.
+Jika link aplikasi Apps Script (`/exec`) berubah, ganti atribut `data-src` iframe di `index.html`.
