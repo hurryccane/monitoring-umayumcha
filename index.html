@@ -66,6 +66,31 @@
 (function () {
   var app = document.getElementById('app'), muat = document.getElementById('muat'), off = document.getElementById('offline');
   var tutup = function () { muat.classList.add('hilang'); };
+  /* Penyimpanan permanen untuk aplikasi di dalam bingkai. Di iPhone, penyimpanan halaman Google di dalam bingkai
+     dihapus setiap aplikasi ditutup, jadi tema/tampilan dan login dititipkan di sini (penyimpanan cangkang ini permanen).
+     Hanya menerima pesan dari halaman aplikasi Monitoring sendiri, dan hanya kunci pengaturan yang dikenal. */
+  var ASAL_APP = /^https:\/\/n-d6agao3hr5jlcfrn27ux6pyki6wnuuwpq3xuijy-\d*lu-script\.googleusercontent\.com$/;
+  var KUNCI_OK = /^(mspvTk|tema|aksen|ikonW|tabAwal|tabTerakhir|lapTanpa|mon_[a-z]+)$/, SIMPAN = 'mspvSimpan', UMUR_LOGIN = 24 * 3600 * 1000;
+  var baca = function () { try { return JSON.parse(localStorage.getItem(SIMPAN) || '{}') || {}; } catch (e) { return {}; } };
+  var tulis = function (o) { try { localStorage.setItem(SIMPAN, JSON.stringify(o)); } catch (e) {} };
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || d.mspv !== 1 || !ASAL_APP.test(e.origin) || !e.source) return;
+    var o = baca();
+    if (d.op === 'minta') {
+      /* login diingat 24 jam sejak masuk */
+      if (o.mspvTk && !(o._tk > Date.now() - UMUR_LOGIN)) { delete o.mspvTk; delete o._tk; tulis(o); }
+      var isi = {};
+      Object.keys(o).forEach(function (k) { if (KUNCI_OK.test(k)) isi[k] = o[k]; });
+      e.source.postMessage({ mspv: 1, op: 'isi', isi: isi }, e.origin);
+    } else if (d.op === 'set' && KUNCI_OK.test(d.k)) {
+      var v = String(d.v).slice(0, 2000);
+      if (d.k === 'mspvTk' && o.mspvTk !== v) o._tk = Date.now();
+      o[d.k] = v; tulis(o);
+    } else if (d.op === 'hapus' && KUNCI_OK.test(d.k)) {
+      delete o[d.k]; if (d.k === 'mspvTk') delete o._tk; tulis(o);
+    }
+  });
   /* iframe "load" = halaman Google selesai; beri jeda singkat agar tampilan aplikasi di dalamnya sempat tergambar */
   app.addEventListener('load', function () {
     /* abaikan muatan kosong (about:blank) sebelum alamat aplikasi dipasang */
