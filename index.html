@@ -69,13 +69,17 @@
   /* Penyimpanan permanen untuk aplikasi di dalam bingkai. Di iPhone, penyimpanan halaman Google di dalam bingkai
      dihapus setiap aplikasi ditutup, jadi tema/tampilan dan login dititipkan di sini (penyimpanan cangkang ini permanen).
      Hanya menerima pesan dari halaman aplikasi Monitoring sendiri, dan hanya kunci pengaturan yang dikenal. */
-  var ASAL_APP = /^https:\/\/n-d6agao3hr5jlcfrn27ux6pyki6wnuuwpq3xuijy-\d*lu-script\.googleusercontent\.com$/;
+  var ASAL_APP = /^https:\/\/n-[a-z0-9]+-\d*lu-script\.googleusercontent\.com$/;
   var KUNCI_OK = /^(mspvTk|tema|aksen|ikonW|tabAwal|tabTerakhir|lapTanpa|mon_[a-z]+)$/, SIMPAN = 'mspvSimpan', UMUR_LOGIN = 24 * 3600 * 1000;
   var baca = function () { try { return JSON.parse(localStorage.getItem(SIMPAN) || '{}') || {}; } catch (e) { return {}; } };
   var tulis = function (o) { try { localStorage.setItem(SIMPAN, JSON.stringify(o)); } catch (e) {} };
   window.addEventListener('message', function (e) {
     var d = e.data;
     if (!d || d.mspv !== 1 || !ASAL_APP.test(e.origin) || !e.source) return;
+    /* pesan wajib berasal dari dalam bingkai aplikasi ini sendiri (bukan jendela lain) */
+    var w = e.source, dalam = false;
+    try { for (var i = 0; i < 6 && w; i++) { if (w === app.contentWindow) { dalam = true; break; } if (w === w.parent) break; w = w.parent; } } catch (x) { dalam = false; }
+    if (!dalam) return;
     var o = baca();
     if (d.op === 'minta') {
       /* login diingat 24 jam sejak masuk */
