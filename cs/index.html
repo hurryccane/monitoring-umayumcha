@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Customer Service Umayumcha</title>
+<meta name="description" content="Catat dan rekap chat, pesanan, komplain, dan event Customer Service Umayumcha">
+<meta name="application-name" content="CS Umayumcha">
+<meta name="apple-mobile-web-app-title" content="CS Umayumcha">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#eceef2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="500x500" href="../Logo%20maskot%20individual%20Umayumcha%202.png">
+<link rel="apple-touch-icon" sizes="180x180" href="https://hr.umayumcha.mygudang.com/aset/ikon-180.png">
+<link rel="preconnect" href="https://script.google.com">
+<style>
+  /* Cangkang aplikasi Customer Service: satu iframe selebar layar (pola sama dengan Monitoring Supervisor). */
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #eceef2; }
+  @media (prefers-color-scheme: dark) { html, body { background: #0b0b0d; } }
+  /* Sisi bawah bingkai = 0: menu bawah aplikasi menempel sampai tepi layar. Tinggi area home indicator iPhone
+     dikirim ke aplikasi lewat ?sab= (lihat skrip di bawah), karena env() selalu 0 di dalam iframe. */
+  #bingkai {
+    position: fixed;
+    top: env(safe-area-inset-top, 0px); right: env(safe-area-inset-right, 0px);
+    bottom: 0; left: env(safe-area-inset-left, 0px);
+    overflow: hidden;
+  }
+  #app { display: block; width: 100%; height: 100%; border: 0; }
+  #muat {
+    position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: inherit; font: 600 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1d1d1f;
+    transition: opacity .35s ease;
+  }
+  @media (prefers-color-scheme: dark) { #muat { background: #0b0b0d; color: #f5f5f7; } }
+  #muat img { width: 110px; height: 110px; object-fit: contain; filter: drop-shadow(0 8px 18px rgba(0,0,0,.25)); }
+  #muat small { font-weight: 500; font-size: 13px; opacity: .65; }
+  #muat .titik { width: 26px; height: 26px; border: 3px solid rgba(127,127,127,.25); border-top-color: #ff2d55; border-radius: 50%; animation: putar .8s linear infinite; }
+  #muat.hilang { opacity: 0; pointer-events: none; }
+  #pesan { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 3; display: none; max-width: 520px; margin: 0 auto;
+    padding: 12px 14px; border-radius: 14px; background: #1d1d1f; color: #fff; font: 600 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  #pesan.tampil { display: flex; align-items: center; gap: 10px; }
+  #pesan span { flex: 1; min-width: 0; }
+  #pesan button { border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; background: #ff2d55; color: #fff; cursor: pointer; }
+  @keyframes putar { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #muat .titik { animation: none; } #muat { transition: none; } }
+</style>
+</head>
+<body>
+<div id="bingkai">
+  <!-- Ganti URL di data-src bawah jika link aplikasi (deployment /exec) berubah -->
+  <iframe id="app" title="Customer Service Umayumcha"
+    data-src="https://script.google.com/macros/s/AKfycbxCFTyKDsxDM8iV_r5FeVFXCKzZyyqYX31MWoO14HKGNk6QYrYhUuhsREIZLW0hK9xekw/exec"
+    allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+<div id="muat" role="status" aria-live="polite">
+  <img src="../Logo%20maskot%20individual%20Umayumcha%202.png" alt="" width="110" height="110">
+  <div>Customer Service Umayumcha</div>
+  <small>Memuat aplikasi…</small>
+  <div class="titik" aria-hidden="true"></div>
+</div>
+<div id="pesan" role="alert"><span id="pesanTeks">Tidak ada koneksi internet.</span><button type="button" id="ulang">Coba lagi</button></div>
+<script>
+(function () {
+  var app = document.getElementById('app'), muat = document.getElementById('muat'), psn = document.getElementById('pesan'), psnT = document.getElementById('pesanTeks');
+  var siap = false, tutup = function () { muat.classList.add('hilang'); };
+  var kabar = function (t) { if (t) { psnT.textContent = t; psn.classList.add('tampil'); } else psn.classList.remove('tampil'); };
+  /* Penyimpanan permanen untuk aplikasi di dalam bingkai. Di iPhone, penyimpanan halaman Google di dalam bingkai
+     dihapus setiap aplikasi ditutup, jadi login dan pengaturan (kunci cs_...) dititipkan di sini.
+     Hanya menerima pesan dari halaman aplikasi Google di dalam bingkai ini sendiri. */
+  var ASAL_APP = /^https:\/\/n-[a-z0-9]+-\d*lu-script\.googleusercontent\.com$/;
+  var KUNCI_OK = /^cs_[a-z_]+$/, SIMPAN = 'csSimpan';
+  var baca = function () { try { return JSON.parse(localStorage.getItem(SIMPAN) || '{}') || {}; } catch (e) { return {}; } };
+  var tulis = function (o) { try { localStorage.setItem(SIMPAN, JSON.stringify(o)); } catch (e) {} };
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || d.cs !== 1 || !ASAL_APP.test(e.origin) || !e.source) return;
+    /* pesan wajib berasal dari dalam bingkai aplikasi ini sendiri (bukan jendela lain) */
+    var w = e.source, dalam = false;
+    try { for (var i = 0; i < 6 && w; i++) { if (w === app.contentWindow) { dalam = true; break; } if (w === w.parent) break; w = w.parent; } } catch (x) { dalam = false; }
+    if (!dalam) return;
+    var o = baca();
+    if (d.op === 'minta') {
+      var isi = {};
+      Object.keys(o).forEach(function (k) { if (KUNCI_OK.test(k)) isi[k] = o[k]; });
+      e.source.postMessage({ cs: 1, op: 'isi', isi: isi }, e.origin);
+    } else if (d.op === 'set' && KUNCI_OK.test(d.k)) {
+      o[d.k] = String(d.v).slice(0, 4000); tulis(o);
+    } else if (d.op === 'hapus' && KUNCI_OK.test(d.k)) {
+      delete o[d.k]; tulis(o);
+    } else if (d.op === 'siap') {
+      siap = true; kabar(''); setTimeout(tutup, 150);
+    }
+  });
+  app.addEventListener('load', function () {
+    try { if (app.contentWindow.location.href === 'about:blank') return; } catch (e) {}
+    setTimeout(tutup, 1500);
+  });
+  /* Ukur tinggi area home indicator (iPhone) lalu kirim ke aplikasi lewat ?sab= */
+  var uk = document.createElement('div');
+  uk.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;visibility:hidden;pointer-events:none;height:env(safe-area-inset-bottom,0px)';
+  document.body.appendChild(uk);
+  var sab = Math.round(uk.getBoundingClientRect().height || 0);
+  document.body.removeChild(uk);
+  var url = app.getAttribute('data-src'), alamat = url + (sab > 0 ? (url.indexOf('?') < 0 ? '?' : '&') + 'sab=' + sab : '');
+  var buka = function () {
+    siap = false; app.src = alamat;
+    /* Kalau koneksi ke Google terputus di tengah jalan, aplikasi tidak pernah memberi tanda siap: tawarkan muat ulang. */
+    setTimeout(function () { if (!siap && navigator.onLine) { tutup(); kabar('Aplikasi belum terbuka. Koneksi ke Google mungkin terputus.'); } }, 25000);
+  };
+  buka();
+  setTimeout(tutup, 20000);
+  var cekKoneksi = function () { if (!navigator.onLine) kabar('Tidak ada koneksi internet. Data belum bisa dimuat.'); else if (psnT.textContent.indexOf('internet') >= 0) kabar(''); };
+  window.addEventListener('online', cekKoneksi);
+  window.addEventListener('offline', cekKoneksi);
+  document.getElementById('ulang').addEventListener('click', function () { if (!navigator.onLine) return cekKoneksi(); kabar(''); muat.classList.remove('hilang'); buka(); });
+  cekKoneksi();
+  if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); });
+})();
+</script>
+</body>
+</html>
